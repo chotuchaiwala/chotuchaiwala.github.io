@@ -52,48 +52,65 @@ button{background:#138a43;color:#fff}#qr,input{background:#e9f5e1!important;colo
 </section>
 <section>
 <h2>आपका वाउचर</h2>
+<div id="login"><input id="ph" type="tel" maxlength="10" placeholder="मोबाइल नंबर" aria-label="मोबाइल नंबर"> <button id="in">मेरे कप देखें</button></div>
 <div id="grid"></div>
 <p id="msg" aria-live="polite"></p>
-<div id="pinbox"><input id="pin" type="password" inputmode="numeric" placeholder="दुकान PIN" aria-label="दुकान PIN"> <button id="go">चाय जोड़ें</button></div>
+<div id="pinbox" hidden><input id="pin" type="password" inputmode="numeric" placeholder="दुकान PIN" aria-label="दुकान PIN"> <button id="go">चाय जोड़ें</button><br><button id="other">नंबर बदलें</button></div>
 <canvas id="sc" width="280" height="140" hidden></canvas>
-<button id="new" hidden>फ्री चाय मिल गई, नया वाउचर खोलें</button>
 </section>
 
 <section><h2>काउंटर पर स्कैन करें</h2><div id="qr"></div><p>फ़ोन के कैमरे से स्कैन करके वाउचर खोलें</p></section>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
-const PIN="4321", SITE="";
+const API="https://script.google.com/macros/s/AKfycbwJsVmWe2uT0TaP6k8tpWOE58U4jOgRUPEW_Vklddqm9Mf7tF2kWoouPdVkjXwTWjOH/exec";
 const $=id=>document.getElementById(id);
-let n=0, busy=false;
-try{n=+localStorage.getItem("chai")||0}catch(e){}
-function save(){try{localStorage.setItem("chai",n)}catch(e){}}
-function draw(){
-  $("grid").innerHTML=Array.from({length:10},(_,i)=>`<div class="s${i<n?" on":""}">${i<n?"☕":i==9?"फ्री":i+1}</div>`).join("");
-  $("msg").textContent=n>=10?"मुफ़्त चाय का आनंद लीजिए!":n==9?"अगली चाय फ्री है!":`फ्री चाय के लिए ${9-n} चाय और`;
-  $("pinbox").hidden=busy||n>=10; $("new").hidden=n<10;
+let n=0,phone="";
+function get(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function put(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function draw(){$("grid").innerHTML=Array.from({length:10},(_,i)=>`<div class="s${i<n?" on":""}">${i<n?"☕":i==9?"फ्री":i+1}</div>`).join("")}
+async function call(body){
+  $("msg").textContent="रुकिए...";$("go").disabled=$("in").disabled=true;
+  try{
+    const r=await(await fetch(API,{method:"POST",body:JSON.stringify(body)})).json();
+    if(r.error){$("msg").textContent=r.error;return false}
+    n=r.cups;draw();
+    $("msg").textContent=n>=9?"अगली चाय फ्री है!":`आपके ${n} कप हुए, फ्री चाय के लिए ${9-n} और`;
+    return true;
+  }catch(e){$("msg").textContent="जुड़ नहीं पाया। इंटरनेट जाँचें, और गिनती दोबारा देखें।";return false}
+  finally{$("go").disabled=$("in").disabled=false}
 }
-$("go").onclick=()=>{
-  if($("pin").value!==PIN){$("msg").textContent="PIN गलत है। दुकानदार से डलवाएँ।";return}
-  $("pin").value=""; busy=true; draw(); $("msg").textContent="उंगली से स्क्रैच करें";
-  const c=$("sc"), x=c.getContext("2d"); c.hidden=false;
-  c.style.background="#b96a2e";
-  x.globalCompositeOperation="source-over"; x.fillStyle="#aab4b0"; x.fillRect(0,0,280,140);
-  x.fillStyle="#17332a"; x.font="24px sans-serif"; x.textAlign="center"; x.fillText("यहाँ स्क्रैच करें",140,78);
+async function login(p){
+  if(!/^[6-9]\d{9}$/.test(p)){$("msg").textContent="10 अंकों का सही नंबर डालें";return}
+  if(await call({phone:p})){phone=p;put("phone",p);$("login").hidden=true;$("pinbox").hidden=false}
+}
+$("in").onclick=()=>login($("ph").value.trim());
+$("other").onclick=()=>{phone="";put("phone","");n=0;draw();$("login").hidden=false;$("pinbox").hidden=true;$("sc").hidden=true;$("msg").textContent=""};
+$("go").onclick=async()=>{
+  const free=n>=9;
+  const ok=await call({phone,action:"add",pin:$("pin").value});
+  $("pin").value="";
+  if(ok)scratch(free?"यह चाय फ्री!":"1 चाय जुड़ गई ☕");
+};
+function scratch(text){
+  const c=$("sc"),x=c.getContext("2d");c.hidden=false;
+  c.style.background="#c1121f";c.style.position="static";
+  x.globalCompositeOperation="source-over";x.fillStyle="#aab4b0";x.fillRect(0,0,280,140);
+  x.fillStyle="#111";x.font="24px sans-serif";x.textAlign="center";x.fillText("यहाँ स्क्रैच करें",140,78);
   let moves=0;
   c.onpointermove=e=>{
-    if(!busy||(!e.buttons&&e.pointerType=="mouse"))return;
+    if(!e.buttons&&e.pointerType=="mouse")return;
     const r=c.getBoundingClientRect();
-    x.globalCompositeOperation="destination-out"; x.beginPath();
-    x.arc((e.clientX-r.left)*280/r.width,(e.clientY-r.top)*140/r.height,22,0,7); x.fill();
-    if(++moves>30){busy=false; n++; save(); c.hidden=true; draw()}
+    x.globalCompositeOperation="destination-out";x.beginPath();
+    x.arc((e.clientX-r.left)*280/r.width,(e.clientY-r.top)*140/r.height,22,0,7);x.fill();
+    if(++moves==30){c.onpointermove=null;x.globalCompositeOperation="source-over";x.clearRect(0,0,280,140);x.fillStyle="#fff1d0";x.fillText(text,140,78)}
   };
-};
-$("new").onclick=()=>{n=0;save();draw()};
+}
 let t={};const d=new Date().toLocaleDateString("en-IN");
-try{t=JSON.parse(localStorage.getItem("tok"))||{}}catch(e){}
-if(t.d!==d){t={d,c:Math.floor(1000+Math.random()*9000)};try{localStorage.setItem("tok",JSON.stringify(t))}catch(e){}}
+try{t=JSON.parse(get("tok"))||{}}catch(e){}
+if(t.d!==d){t={d,c:Math.floor(1000+Math.random()*9000)};put("tok",JSON.stringify(t))}
 $("tok").textContent="#"+t.c;$("day").textContent=d;
 draw();
-if(window.QRCode) new QRCode($("qr"),{text:SITE.startsWith("http")?SITE:location.href,width:180,height:180,colorDark:"#111111",colorLight:"#e9f5e1"});
+if(get("phone")){$("ph").value=get("phone");login(get("phone"))}
+if(window.QRCode)new QRCode($("qr"),{text:location.href,width:180,height:180,colorDark:"#111111",colorLight:"#e9f5e1"});
 </script></body></html>

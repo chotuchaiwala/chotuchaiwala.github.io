@@ -113,4 +113,21 @@ $("tok").textContent="#"+t.c;$("day").textContent=d;
 draw();
 if(get("phone")){$("ph").value=get("phone");login(get("phone"))}
 if(window.QRCode)new QRCode($("qr"),{text:location.href,width:180,height:180,colorDark:"#111111",colorLight:"#e9f5e1"});
-</script></body></html>
+</script><script>
+(()=>{
+let en=false;try{en=localStorage.getItem("lang")=="en"}catch(e){}
+const b=document.createElement("button");b.textContent=en?"हिन्दी में पढ़ें":"Read in English";
+b.onclick=()=>{try{localStorage.setItem("lang",en?"hi":"en")}catch(e){}location.reload()};
+document.querySelector("main").prepend(b);
+if(!en)return;
+const D=[["9 चाय पीजिए, 10वीं चाय हमारी तरफ़ से फ्री","Drink 9 teas, the 10th is free"],["छोटू चाय वाला","Chotu Chai Wala"],["हर घूँट में ताज़गी","Freshness in every sip"],["मुस्कुराते रहिए","Keep smiling"],["आज का टोकन","Today’s token"],["आपका वाउचर","Your voucher"],["मेरे कप देखें","See my cups"],["चाय जोड़ें","Add tea"],["नंबर बदलें","Change number"],["काउंटर पर स्कैन करें","Scan at the counter"],["फ़ोन के कैमरे से स्कैन करके वाउचर खोलें","Scan with your phone camera to open the voucher"],["उदयपुर","Udaipur"],["फ्री","Free"],["रुकिए...","Please wait..."],["अगली चाय फ्री है!","Your next tea is free!"],["10 अंकों का सही नंबर डालें","Enter a valid 10-digit number"],["जुड़ नहीं पाया। इंटरनेट जाँचें, और गिनती दोबारा देखें।","Could not connect. Check the internet and your cup count."],["Galat number","Wrong number"],["Galat PIN","Wrong PIN"],["10 minute baad koshish karein","Try again after 10 minutes"]];
+const tr=t=>{const m=t.match(/^आपके (\d+) कप हुए, फ्री चाय के लिए (\d+) और$/);if(m)return `Cups: ${m[1]}. ${m[2]} more for a free tea`;for(const[h,e]of D)t=t.split(h).join(e);return t};
+const walk=r=>{const w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT);let x;while(x=w.nextNode()){const v=tr(x.nodeValue);if(v!==x.nodeValue)x.nodeValue=v}};
+const m=document.querySelector("main");walk(m);
+new MutationObserver(()=>walk(m)).observe(m,{childList:true,subtree:true,characterData:true});
+for(const[i,p]of[["ph","Mobile number"],["pin","Shop PIN"]])document.getElementById(i).placeholder=p;
+const f=CanvasRenderingContext2D.prototype.fillText,C={"यहाँ स्क्रैच करें":"Scratch here","यह चाय फ्री!":"This tea is free!","1 चाय जुड़ गई ☕":"1 tea added ☕"};
+CanvasRenderingContext2D.prototype.fillText=function(t,x,y){f.call(this,C[t]||t,x,y)};
+})();
+</script>
+</body></html>
